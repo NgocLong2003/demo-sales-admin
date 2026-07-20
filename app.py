@@ -3,6 +3,7 @@ import sqlite3
 import os
 
 import phancong
+import khuyenmai
 
 app = Flask(__name__)
 
@@ -12,7 +13,7 @@ BLOCKED_EXT = ('.py', '.db', '.pyc')
 
 # ─── Định nghĩa các bảng master (tên cột + kiểu) ───────────────────────────
 TABLES = {
-    'customers':   [('ma', 'text'), ('ten', 'text')],
+    'customers':   [('ma', 'text'), ('ten', 'text'), ('nhom_kh2', 'text')],   # nhom_kh2 = Mã nhóm KH cấp 2
     'employees':   [('ma', 'text'), ('ten', 'text')],
     'orgs':        [('ma', 'text'), ('ten', 'text')],
     'divisions':   [('ma', 'text'), ('ten', 'text'), ('org', 'text')],     # org = Mã tổ chức bán hàng
@@ -22,10 +23,11 @@ TABLES = {
     'slocs':       [('ma', 'text'), ('ten', 'text'), ('plant', 'text')],   # plant = Mã Plant
     'ky_bao_cao':  [('ma_kbc', 'text'), ('ten_kbc', 'text'), ('loai_kbc', 'text'),
                     ('ngay_bd', 'text'), ('ngay_kt', 'text'), ('sort_order', 'real')],
-    'materials':   [('ma', 'text'), ('ten', 'text'), ('dvt', 'text'), ('gia', 'real')],
-    'promotions':  [('ma_km', 'text'), ('ten_km', 'text'), ('ma_sp', 'text'), ('ten_sp', 'text'),
-                    ('dk_min', 'real'), ('xuat_tron', 'real'), ('ti_le', 'real'),
-                    ('ngay_bd', 'text'), ('ngay_kt', 'text')],
+    'materials':   [('ma', 'text'), ('ten', 'text'), ('dvt', 'text'), ('gia', 'real'),
+                    ('nhom_sp', 'text'), ('xuat_tron', 'real')],   # nhom_sp = Mã nhóm SP; xuat_tron = bội số làm tròn
+    'nhom_sp':     [('ma', 'text'), ('ten', 'text')],                          # Danh mục nhóm sản phẩm
+    'nhom_kh1':    [('ma', 'text'), ('ten', 'text')],                          # Nhóm khách hàng cấp 1
+    'nhom_kh2':    [('ma', 'text'), ('ten', 'text'), ('nhom1', 'text')],       # Nhóm KH cấp 2 (nhom1 = Mã nhóm cấp 1)
 }
 
 # ─── Sinh dữ liệu mẫu nhiều (khách hàng không trùng mã) ────────────────────
@@ -71,23 +73,6 @@ SEED = {
         ['T06-2024', 'Tháng 06/2024', 'Tháng', '01/06/2024', '30/06/2024', 2],
         ['T07-2024', 'Tháng 07/2024', 'Tháng', '01/07/2024', '31/07/2024', 3],
     ],
-    'promotions': [
-        # SP0001 — 2 cấp độ (thùng 12)
-        ['KM001', 'Newcastle: mua ≥10 → tặng 10% (thùng 12)', 'SP0001', 'Vắc xin Newcastle hệ 1 (Lasota)', 10, 12, 10, '01/06/2024', '31/12/2024'],
-        ['KM002', 'Newcastle: mua ≥20 → tặng 15% (thùng 12)', 'SP0001', 'Vắc xin Newcastle hệ 1 (Lasota)', 20, 12, 15, '01/06/2024', '31/12/2024'],
-        # SP0002 — 1 cấp độ (hộp 10)
-        ['KM003', 'Cúm H5N1: mua ≥10 → tặng 7% (hộp 10)', 'SP0002', 'Vắc xin Cúm gia cầm H5N1', 10, 10, 7, '01/06/2024', '31/12/2024'],
-        # SP0003 — 2 cấp độ (hộp 10)
-        ['KM004', 'Amoxicillin: mua ≥10 → tặng 5% (hộp 10)', 'SP0003', 'Kháng sinh Amoxicillin 50%', 10, 10, 5, '01/06/2024', '31/12/2024'],
-        ['KM005', 'Amoxicillin: mua ≥30 → tặng 8% (hộp 10)', 'SP0003', 'Kháng sinh Amoxicillin 50%', 30, 10, 8, '01/06/2024', '31/12/2024'],
-        # SP0004 — 1 cấp độ (hộp 4)
-        ['KM006', 'Probiotic: mua ≥5 → tặng 5% (hộp 4)', 'SP0004', 'Men tiêu hóa Probiotic Plus', 5, 4, 5, '01/06/2024', '31/12/2024'],
-        # SP0005 — 1 cấp độ (thùng 6)
-        ['KM007', 'Iodine: mua ≥6 → tặng 6% (thùng 6)', 'SP0005', 'Thuốc sát trùng Iodine 10%', 6, 6, 6, '01/06/2024', '31/12/2024'],
-        # SP0006 — 2 cấp độ (hộp 6)
-        ['KM008', 'Vitamin ADE: mua ≥12 → tặng 8% (hộp 6)', 'SP0006', 'Vitamin tổng hợp ADE', 12, 6, 8, '01/07/2024', '30/09/2024'],
-        ['KM009', 'Vitamin ADE: mua ≥24 → tặng 12% (hộp 6)', 'SP0006', 'Vitamin tổng hợp ADE', 24, 6, 12, '01/07/2024', '30/09/2024'],
-    ],
     'materials': [
         ['SP0001', 'Vắc xin Newcastle hệ 1 (Lasota)', 'Lọ', 125000],
         ['SP0002', 'Vắc xin Cúm gia cầm H5N1', 'Lọ', 210000],
@@ -98,6 +83,20 @@ SEED = {
         ['SP0007', 'Điện giải Gluco-K-C', 'Gói', 38000],
         ['SP0008', 'Thuốc tẩy giun Levamisole', 'Vỉ', 42000],
     ],
+    'nhom_sp': [
+        ['KS', 'Kháng sinh'], ['KST', 'Ký sinh trùng & cầu trùng'], ['HHO', 'Hô hấp & long đờm'],
+        ['TH', 'Tiêu hóa & men vi sinh'], ['VTM', 'Vitamin, khoáng & điện giải'],
+        ['GD', 'Giải độc gan & bổ trợ'], ['SS', 'Sinh sản & nội tiết'],
+        ['ST', 'Sát trùng & vệ sinh'], ['VAC', 'Vaccine'], ['KHAC', 'Khác'],
+    ],
+    'nhom_kh1': [
+        ['DL', 'Đại lý & Phân phối'], ['TRAI', 'Trang trại & Chăn nuôi'], ['CH', 'Cửa hàng & Nhà thuốc'],
+    ],
+    'nhom_kh2': [
+        ['CTTY', 'Công ty thú y', 'DL'], ['DLTY', 'Đại lý thuốc thú y', 'DL'], ['CNPP', 'Chi nhánh phân phối', 'DL'],
+        ['TRCN', 'Trại chăn nuôi', 'TRAI'], ['HTX', 'HTX nông nghiệp', 'TRAI'], ['CTCN', 'Công ty CP chăn nuôi', 'TRAI'],
+        ['NHTH', 'Nhà thuốc thú y', 'CH'], ['CHTY', 'Cửa hàng thú y', 'CH'],
+    ],
 }
 
 # Nhãn tiếng Việt cho tab Master Data
@@ -105,7 +104,8 @@ TABLE_LABELS = {
     'materials': 'Sản phẩm', 'customers': 'Khách hàng', 'employees': 'Nhân viên',
     'orgs': 'Tổ chức bán hàng', 'divisions': 'Ngành hàng', 'channels': 'Kênh bán hàng',
     'payterms': 'Điều khoản thanh toán', 'plants': 'Plant', 'slocs': 'Kho',
-    'ky_bao_cao': 'Kỳ báo cáo', 'promotions': 'Khuyến mại',
+    'ky_bao_cao': 'Kỳ báo cáo',
+    'nhom_sp': 'Nhóm sản phẩm', 'nhom_kh1': 'Nhóm KH cấp 1', 'nhom_kh2': 'Nhóm KH cấp 2',
 }
 
 
@@ -135,9 +135,11 @@ def init_db():
                 for row in SEED[name]:
                     c.execute('INSERT INTO %s(%s) VALUES(%s)' % (name, ','.join(colnames), ph), row)
     phancong.init_tables(db)
+    khuyenmai.init_tables(db)
 
 
 phancong.register(app, db)
+khuyenmai.register(app, db)
 
 
 # ─── API master data (generic) ─────────────────────────────────────────────
@@ -189,6 +191,15 @@ def index():
 @app.route('/favicon.ico')
 def favicon():
     return ('', 204)
+
+
+# ─── Tab KHAI BÁO: mỗi trang khai báo có đường dẫn riêng ───────────────────
+@app.route('/khaibao')
+@app.route('/khuyenmai')
+@app.route('/kybaocao')
+@app.route('/phancong')
+def khaibao():
+    return send_from_directory(ROOT, 'khaibao.html')
 
 
 @app.route('/<path:filename>')

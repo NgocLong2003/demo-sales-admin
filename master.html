@@ -41,9 +41,11 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans
 .md-item.on .md-cnt{background:#fff}
 .md-main{flex:1;min-width:0}
 /* table */
-.twr{overflow-x:auto}
+.twr{overflow:auto;max-height:calc(100vh - 230px)}
 .dtbl{width:100%;border-collapse:collapse;table-layout:auto}
-.dtbl thead th{background:var(--sub);font-size:10px;font-weight:600;color:var(--t2);padding:7px 8px;text-align:left;border-bottom:1px solid var(--b);white-space:nowrap}
+.dtbl tbody tr.vspace:hover{background:transparent}
+.dtbl tbody tr.vspace td{padding:0;border:none}
+.dtbl thead th{position:sticky;top:0;z-index:2;background:var(--sub);font-size:10px;font-weight:600;color:var(--t2);padding:7px 8px;text-align:left;border-bottom:1px solid var(--b);white-space:nowrap}
 .dtbl thead th.ar{text-align:right;padding-right:12px}
 .dtbl tbody tr:hover{background:#f6f8fa}
 .dtbl tbody td{padding:3px 2px;border-bottom:1px solid #f1f3f4;vertical-align:top}
@@ -63,7 +65,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans
 
 <div class="topbar">
   <div class="topbar-l"><span class="topbar-t">Master Data</span><span class="topbar-sep"></span>
-    <a class="navlink" href="/">Đặt đơn</a><a class="navlink on" href="master.html">Master Data</a></div>
+    <a class="navlink" href="/">Đặt đơn</a><a class="navlink on" href="master.html">Master Data</a><a class="navlink" href="/khuyenmai">Khai báo</a></div>
   <div class="topbar-a"><button class="btn btn-g" onclick="reloadCur()">Tải lại</button><button class="btn btn-p" onclick="save()">Lưu (Ctrl+S)</button></div>
 </div>
 <div class="main">
@@ -78,7 +80,12 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans
     <div class="card">
       <div class="card-head">
         <div style="display:flex;align-items:center;gap:10px"><span class="card-title" id="tbl-title">—</span><span class="badge">SQLite</span></div>
-        <button class="btn btn-l" onclick="addRow()">+ Thêm dòng</button>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button class="btn btn-g" onclick="csvExport()" title="Tải bảng này xuống file CSV">↓ CSV</button>
+          <button class="btn btn-g" onclick="document.getElementById('csv-file').click()" title="Nạp dữ liệu từ file CSV vào lưới">↑ CSV</button>
+          <input id="csv-file" type="file" accept=".csv,text/csv,text/plain" style="display:none">
+          <button class="btn btn-l" onclick="addBlankRow()">+ Thêm dòng</button>
+        </div>
       </div>
       <div style="padding:0"><div class="twr">
         <table class="dtbl"><thead id="thead"></thead><tbody id="tb"></tbody></table>
@@ -86,39 +93,39 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans
       <div class="hint"><b>Enter/Tab</b> sang ô · <b>↑↓←→</b> di chuyển · <b>Ctrl+Enter</b> dòng mới · <b>×</b> xóa dòng · <b>Ctrl+S</b> lưu</div>
       <div class="card-foot">
         <div><span class="fstat-l">Số dòng:</span> <span class="fstat-v" id="s-l">0</span></div>
-        <button class="btn btn-l" onclick="addRow()">+ Thêm dòng</button>
+        <button class="btn btn-l" onclick="addBlankRow()">+ Thêm dòng</button>
       </div>
     </div>
     </div>
-    <div id="pc-wrap" style="display:none"></div>
   </div>
 </div>
 </div>
 <div class="toast" id="toast"></div>
-<script src="phancong.js"></script>
-
+<script src="gridui.js"></script>
 <script>
 /* ═══ Cấu hình bảng (nhãn + cột) ═══ */
+/* Cột: [field,label,width,type?,ref?]  — type: 'num'|'date'|'ref'|'sel'; ref={table} cho dropdown */
 const CFG=[
-  {key:'materials',label:'Sản phẩm',cols:[['ma','Mã SP',100],['ten','Tên sản phẩm',260],['dvt','ĐVT',70],['gia','Giá niêm yết',120,'num']]},
-  {key:'customers',label:'Khách hàng',cols:[['ma','Mã KH',120],['ten','Tên khách hàng',320]]},
+  {key:'materials',label:'Sản phẩm',cols:[['ma','Mã SP',100],['ten','Tên sản phẩm',260],['dvt','ĐVT',70],['gia','Giá niêm yết',120,'num'],['nhom_sp','Nhóm SP',120,'ref',{table:'nhom_sp'}],['xuat_tron','Xuất tròn',80,'num']]},
+  {key:'customers',label:'Khách hàng',cols:[['ma','Mã KH',120],['ten','Tên khách hàng',320],['nhom_kh2','Nhóm KH',120,'ref',{table:'nhom_kh2'}]]},
   {key:'employees',label:'Nhân viên',cols:[['ma','Mã NV',100],['ten','Họ tên',260]]},
   {key:'orgs',label:'Tổ chức bán hàng',cols:[['ma','Mã',90],['ten','Tên',260]]},
-  {key:'divisions',label:'Ngành hàng',cols:[['ma','Mã',90],['ten','Tên',220],['org','Mã tổ chức',110]]},
+  {key:'divisions',label:'Ngành hàng',cols:[['ma','Mã',90],['ten','Tên',220],['org','Mã tổ chức',130,'ref',{table:'orgs'}]]},
   {key:'channels',label:'Kênh bán hàng',cols:[['ma','Mã',90],['ten','Tên',260]]},
   {key:'payterms',label:'Điều khoản thanh toán',cols:[['ma','Mã',90],['ten','Tên',280]]},
-  {key:'plants',label:'Plant',cols:[['ma','Mã',90],['ten','Tên',220],['org','Mã tổ chức',110]]},
-  {key:'slocs',label:'Kho',cols:[['ma','Mã',90],['ten','Tên',220],['plant','Mã Plant',110]]},
-  {key:'promotions',label:'Khuyến mại',cols:[['ma_km','Mã KM',110],['ten_km','Tên khuyến mại',200],['ma_sp','Mã SP',100],['ten_sp','Tên sản phẩm',220],['dk_min','ĐK tối thiểu',110,'num'],['xuat_tron','Xuất tròn',90,'num'],['ti_le','Tỉ lệ (%)',90,'num'],['ngay_bd','Ngày bắt đầu',110],['ngay_kt','Ngày kết thúc',110]]},
-  {key:'ky_bao_cao',label:'Kỳ báo cáo',cols:[['ma_kbc','Mã kỳ',100],['ten_kbc','Tên kỳ',160],['loai_kbc','Loại',90],['ngay_bd','Ngày BĐ',110],['ngay_kt','Ngày KT',110],['sort_order','TT',70,'num']]},
+  {key:'plants',label:'Plant',cols:[['ma','Mã',90],['ten','Tên',220],['org','Mã tổ chức',130,'ref',{table:'orgs'}]]},
+  {key:'slocs',label:'Kho',cols:[['ma','Mã',90],['ten','Tên',220],['plant','Mã Plant',130,'ref',{table:'plants'}]]},
+  {key:'nhom_sp',label:'Nhóm sản phẩm',cols:[['ma','Mã',90],['ten','Tên nhóm',260]]},
+  {key:'nhom_kh1',label:'Nhóm KH cấp 1',cols:[['ma','Mã',90],['ten','Tên nhóm',260]]},
+  {key:'nhom_kh2',label:'Nhóm KH cấp 2',cols:[['ma','Mã',90],['ten','Tên nhóm',240],['nhom1','Nhóm cấp 1',130,'ref',{table:'nhom_kh1'}]]},
 ];
 const CFGMAP={};CFG.forEach(t=>CFGMAP[t.key]=t);
-/* Mục đặc biệt (không phải bảng phẳng) */
-const SPECIAL={phancong:'Phân công'};
+/* Không còn mục đặc biệt ở Master Data (Khuyến mại/Phân công đã chuyển sang tab Khai báo) */
+const SPECIAL={};
 /* Nhóm bảng (có thể collapse). Đổi bảng giữa 2 nhóm = sửa keys ở đây. */
 const GROUPS=[
   {title:'Core',      keys:['orgs','divisions','channels','plants','slocs','customers','employees','materials','payterms']},
-  {title:'Reference', keys:['promotions','ky_bao_cao','phancong']},
+  {title:'Phân loại', keys:['nhom_sp','nhom_kh1','nhom_kh2']},
 ];
 const collapsedGroups=new Set();
 let curKey='orgs',curCols=[];
@@ -137,7 +144,7 @@ function toast(m){const t=document.getElementById('toast');t.textContent=m;t.cla
 function renderList(counts){
   const box=document.getElementById('md-list');
   box.innerHTML=GROUPS.map(g=>{
-    const items=g.keys.map(k=>{const label=CFGMAP[k]?CFGMAP[k].label:SPECIAL[k];if(!label)return '';
+    const items=g.keys.map(k=>{const label=CFGMAP[k]?CFGMAP[k].label:(SPECIAL[k]&&SPECIAL[k].label);if(!label)return '';
       const cnt=CFGMAP[k]?(counts[k]!=null?counts[k]:''):'';
       return '<div class="md-item'+(k===curKey?' on':'')+'" data-k="'+k+'"><span>'+label+'</span><span class="md-cnt">'+cnt+'</span></div>';}).join('');
     return '<div class="md-group'+(collapsedGroups.has(g.title)?' collapsed':'')+'" data-g="'+g.title+'">'
@@ -152,14 +159,16 @@ function renderList(counts){
   box.querySelectorAll('.md-item').forEach(el=>el.onclick=()=>openItem(el.dataset.k));
 }
 function setActive(k){curKey=k;document.querySelectorAll('#md-list .md-item').forEach(el=>el.classList.toggle('on',el.dataset.k===k));}
+function hideSpecials(){Object.values(SPECIAL).forEach(s=>{const el=document.getElementById(s.host);if(el)el.style.display='none';});}
 function openItem(k){
-  if(SPECIAL[k]){ // mục đặc biệt (Phân công) — đổi panel phải sang trình cây
+  if(SPECIAL[k]){ // mục đặc biệt — đổi panel phải sang trình cây
     setActive(k);
     document.getElementById('flat-wrap').style.display='none';
-    document.getElementById('pc-wrap').style.display='';
-    window.PhanCong.mount(document.getElementById('pc-wrap')).catch(e=>toast('Lỗi: '+e.message));
+    hideSpecials();
+    const sp=SPECIAL[k],host=document.getElementById(sp.host);host.style.display='';
+    window[sp.mod].mount(host).catch(e=>toast('Lỗi: '+e.message));
   }else{
-    document.getElementById('pc-wrap').style.display='none';
+    hideSpecials();
     document.getElementById('flat-wrap').style.display='';
     loadTable(k);
   }
@@ -169,50 +178,94 @@ function openItem(k){
 function renderHead(){
   const cfg=CFGMAP[curKey];
   document.getElementById('tbl-title').textContent=cfg.label;
+  const old=document.querySelector('.dtbl colgroup');if(old)old.remove();
   document.getElementById('thead').innerHTML='<tr><th class="ac">#</th>'+
     cfg.cols.map(c=>'<th'+(c[3]==='num'?' class="ar"':'')+'>'+c[1]+'</th>').join('')+'<th></th></tr>';
 }
-function buildRow(data){
-  const cfg=CFGMAP[curKey];
-  const tr=document.createElement('tr');
-  const nc=document.createElement('td');nc.className='nc';tr.appendChild(nc);
+/* ═══ Virtual scrolling grid — nguồn dữ liệu = mảng ROWS, chỉ render dòng đang thấy ═══ */
+let ROWS=[];let ROW_H=36;const VBUF=8;let winFirst=-2,winLast=-2;
+function fieldList(){return CFGMAP[curKey].cols.map(c=>c[0]);}
+function focusCell(el){if(!el)return;el.focus();if(el.select)try{el.select()}catch(_){}}
+function isCell(el){return !!el&&el.tagName==='INPUT'&&el.classList.contains('ti')&&el.classList.contains('box');}
+function caretEnd(el){return el.selectionStart===el.selectionEnd&&el.selectionStart===(el.value||'').length;}
+function caretStart(el){return el.selectionStart===el.selectionEnd&&el.selectionStart===0;}
+function updateCount(){document.getElementById('s-l').textContent=ROWS.length;}
+function viewport(){return document.querySelector('.twr');}
+function vspace(h){const tr=document.createElement('tr');tr.className='vspace';const td=document.createElement('td');td.colSpan=CFGMAP[curKey].cols.length+2;td.style.height=h+'px';tr.appendChild(td);return tr;}
+/* Gắn popover cho ô: focus vào ô → mở (dropdown dùng ↑↓/Enter, date picker dùng chuột); vẫn gõ tay được */
+function wirePopover(inp,c){
+  const ui=c[3];
+  const setVal=nv=>{inp.value=nv;inp.dispatchEvent(new Event('input',{bubbles:true}));};
+  const open=()=>{
+    if(inp._pop&&inp._pop.isOpen())return;
+    if(ui==='date'){
+      inp._pop=GridUI.datePicker(inp,{value:GridUI.parseD(inp.value)||null,clearable:true,onPick:iso=>setVal(iso?GridUI.fmtD(iso):'')});
+    }else if(ui==='sel'){
+      const opts=(c[4].options||[]).map(s=>({value:s,code:'',label:s}));
+      inp._pop=GridUI.combo(inp,{single:true,options:[{value:'',code:'',label:'(để trống)'},...opts],onPick:o=>setVal(o.value)});
+    }else{
+      GridUI.loadRef(c[4].table).then(list=>{
+        const opts=list.map(r=>({value:r.ma,code:r.ma,label:r.ten}));
+        inp._pop=GridUI.combo(inp,{codeHead:'Mã',options:[{value:'',code:'',label:'(để trống)'},...opts],onPick:o=>setVal(o.value)});
+      });
+    }
+  };
+  inp.addEventListener('focus',open);
+  inp.addEventListener('click',open);
+}
+function buildRow(data,index){
+  const cfg=CFGMAP[curKey];const tr=document.createElement('tr');tr.dataset.idx=index;tr.style.height=ROW_H+'px';
+  const nc=document.createElement('td');nc.className='nc';nc.textContent=index+1;tr.appendChild(nc);
   cfg.cols.forEach(c=>{
-    const td=document.createElement('td');
-    const inp=document.createElement('input');
-    inp.className='ti box'+(c[3]==='num'?' num r':'');
+    const td=document.createElement('td');const inp=document.createElement('input');const ui=c[3];
+    inp.className='ti box'+(ui==='num'?' num r':ui==='date'?' gu-date':(ui==='ref'||ui==='sel')?' gu-ref':'');
     inp.dataset.f=c[0];inp.style.width=(c[2]||120)+'px';inp.autocomplete='off';
-    if(c[3]==='num'){inp.placeholder='0';inp.inputMode='decimal';inp.addEventListener('input',()=>fmtIn(inp));}
-    if(data&&data[c[0]]!=null&&data[c[0]]!=='')inp.value=c[3]==='num'?fN(data[c[0]]):data[c[0]];
+    if(ui==='num'){inp.placeholder='0';inp.inputMode='decimal';}
+    if(ui==='date'){inp.placeholder='dd/mm/yyyy';inp.inputMode='numeric';}
+    const v=data?data[c[0]]:'';if(v!=null&&v!=='')inp.value=v;
+    inp.addEventListener('input',()=>{if(ui==='num')fmtIn(inp);const i=+tr.dataset.idx;if(ROWS[i])ROWS[i][c[0]]=inp.value;});
+    if(ui==='date'||ui==='ref'||ui==='sel')wirePopover(inp,c);
     td.appendChild(inp);tr.appendChild(td);
   });
   const xc=document.createElement('td');xc.className='xc';
-  const x=document.createElement('button');x.className='btn-x';x.title='Xóa';x.textContent='×';x.onclick=()=>{tr.remove();renum()};
-  xc.appendChild(x);tr.appendChild(xc);
-  return tr;
+  const x=document.createElement('button');x.className='btn-x';x.title='Xóa';x.textContent='×';
+  x.onclick=()=>{const i=+tr.dataset.idx;ROWS.splice(i,1);if(!ROWS.length)ROWS=[{}];rerender();};
+  xc.appendChild(x);tr.appendChild(xc);return tr;
 }
-function renum(){const rows=document.querySelectorAll('#tb tr');rows.forEach((r,i)=>r.querySelector('td').textContent=i+1);document.getElementById('s-l').textContent=rows.length;}
-
-/* ═══ Điều hướng bàn phím ═══ */
-function fieldList(){return CFGMAP[curKey].cols.map(c=>c[0]);}
-function colEl(tr,f){return tr.querySelector('[data-f="'+f+'"]');}
-function rowCells(tr){return fieldList().map(f=>colEl(tr,f)).filter(Boolean);}
-function allCells(){const out=[];document.querySelectorAll('#tb tr').forEach(tr=>out.push(...rowCells(tr)));return out;}
-function focusCell(el){if(!el)return;el.focus();if(el.select)try{el.select()}catch(_){}}
-function isCell(el){return !!el&&el.tagName==='INPUT'&&el.classList.contains('ti')&&el.classList.contains('box');}
-function gridNext(el){const cs=allCells();const i=cs.indexOf(el);if(i<0)return;if(i+1<cs.length)focusCell(cs[i+1]);else{addRow(false);focusCell(allCells()[i+1]);}}
-function gridPrev(el){const cs=allCells();const i=cs.indexOf(el);if(i>0)focusCell(cs[i-1]);}
-function gridVert(el,dir){const rows=Array.from(document.querySelectorAll('#tb tr'));const tr=el.closest('tr');const ri=rows.indexOf(tr);const trg=rows[ri+dir];if(!trg)return;focusCell(colEl(trg,el.dataset.f)||rowCells(trg)[0]);}
-function caretEnd(el){return el.selectionStart===el.selectionEnd&&el.selectionStart===(el.value||'').length;}
-function caretStart(el){return el.selectionStart===el.selectionEnd&&el.selectionStart===0;}
-function newRowJump(el){const tr=el.closest('tr');const nt=addRow(false,tr);focusCell(rowCells(nt)[0]);}
-function addRow(focus,afterTr,data){
-  const tr=buildRow(data);const tb=document.getElementById('tb');
-  if(afterTr&&afterTr.parentNode===tb)tb.insertBefore(tr,afterTr.nextSibling);else tb.appendChild(tr);
-  tr.querySelectorAll('.ti.num').forEach(autoW);
-  renum();
-  if(focus!==false){const c=rowCells(tr)[0];if(c)focusCell(c);}
-  return tr;
+function renderWindow(){
+  const tb=document.getElementById('tb');const vp=viewport();const total=ROWS.length;
+  if(!total){tb.innerHTML='';winFirst=winLast=-2;return;}
+  const vpH=vp.clientHeight||500,st=vp.scrollTop;
+  const first=Math.max(0,Math.floor(st/ROW_H)-VBUF);
+  const last=Math.min(total-1,Math.ceil((st+vpH)/ROW_H)+VBUF);
+  if(first===winFirst&&last===winLast)return;
+  winFirst=first;winLast=last;
+  const frag=document.createDocumentFragment();
+  if(first>0)frag.appendChild(vspace(first*ROW_H));
+  for(let i=first;i<=last;i++)frag.appendChild(buildRow(ROWS[i],i));
+  if(last<total-1)frag.appendChild(vspace((total-1-last)*ROW_H));
+  tb.innerHTML='';tb.appendChild(frag);
+  const sample=tb.querySelector('tr:not(.vspace)');           // tự hiệu chỉnh chiều cao dòng 1 lần
+  if(sample){const h=sample.getBoundingClientRect().height;if(h&&Math.abs(h-ROW_H)>1){ROW_H=h;winFirst=winLast=-2;renderWindow();}}
 }
+function rerender(){winFirst=winLast=-2;renderWindow();updateCount();}
+function ensureVisible(ri){const vp=viewport();const top=ri*ROW_H,bot=top+ROW_H;
+  if(top<vp.scrollTop)vp.scrollTop=top;else if(bot>vp.scrollTop+vp.clientHeight)vp.scrollTop=bot-vp.clientHeight;
+  renderWindow();}
+function rowAt(ri){return document.querySelector('#tb tr[data-idx="'+ri+'"]');}
+function focusAt(ri,col){
+  if(ri<0)return;
+  if(ri>=ROWS.length){ROWS.push({});rerender();}
+  ensureVisible(ri);
+  const tr=rowAt(ri);focusCell(tr&&tr.querySelector('[data-f="'+col+'"]'));
+}
+function gridNext(el){const ri=+el.closest('tr').dataset.idx,fl=fieldList(),ci=fl.indexOf(el.dataset.f);
+  if(ci+1<fl.length)focusAt(ri,fl[ci+1]);else focusAt(ri+1,fl[0]);}
+function gridPrev(el){const ri=+el.closest('tr').dataset.idx,fl=fieldList(),ci=fl.indexOf(el.dataset.f);
+  if(ci>0)focusAt(ri,fl[ci-1]);else if(ri>0)focusAt(ri-1,fl[fl.length-1]);}
+function gridVert(el,dir){const ri=+el.closest('tr').dataset.idx,t=ri+dir;if(t<0||t>=ROWS.length)return;focusAt(t,el.dataset.f);}
+function newRowJump(el){const ri=+el.closest('tr').dataset.idx;ROWS.splice(ri+1,0,{});rerender();focusAt(ri+1,fieldList()[0]);}
+function addBlankRow(){ROWS.push({});rerender();focusAt(ROWS.length-1,fieldList()[0]);}
 document.getElementById('tb').addEventListener('keydown',function(e){
   const el=e.target;if(!isCell(el))return;
   if((e.ctrlKey||e.metaKey)&&e.key.indexOf('Arrow')===0)return;
@@ -232,36 +285,61 @@ document.getElementById('tb').addEventListener('keydown',function(e){
 document.addEventListener('keydown',function(e){
   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey){
     if(e.target.closest&&e.target.closest('#tb'))return;
-    e.preventDefault();const nt=addRow(false);focusCell(rowCells(nt)[0]);
+    e.preventDefault();addBlankRow();
   }
   if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.key==='S')){e.preventDefault();save();}
 });
 
 /* ═══ Tải / Lưu (SQLite) ═══ */
-function reloadCur(){if(SPECIAL[curKey]){window.PhanCong.reload();}else loadTable(curKey);}
+function reloadCur(){if(SPECIAL[curKey]){window[SPECIAL[curKey].mod].reload();}else loadTable(curKey);}
 async function loadTable(key){
   curKey=key;curCols=fieldList();
   renderHead();
-  document.getElementById('tb').innerHTML='';
+  const cfg=CFGMAP[key];
   try{
     const rows=await (await fetch('/api/master/'+key)).json();
-    if(rows.length)rows.forEach(d=>addRow(false,null,d));else addRow(false);
-    renum();
-  }catch(e){addRow(false);renum();toast('Không tải được dữ liệu');}
-  // cập nhật highlight panel trái
+    ROWS=rows.map(d=>{const o={};cfg.cols.forEach(c=>{let v=d[c[0]];o[c[0]]=(v==null||v==='')?'':(c[3]==='num'?fN(v):String(v));});return o;});
+  }catch(e){ROWS=[];toast('Không tải được dữ liệu');}
+  if(!ROWS.length)ROWS=[{}];                     // ít nhất 1 dòng trống để nhập
+  const vp=viewport();if(vp)vp.scrollTop=0;
+  rerender();
   document.querySelectorAll('#md-list .md-item').forEach(el=>el.classList.toggle('on',el.dataset.k===key));
   refreshCounts();
 }
-function rowData(tr){const o={};CFGMAP[curKey].cols.forEach(c=>{const e=tr.querySelector('[data-f="'+c[0]+'"]');if(!e)return;o[c[0]]=c[3]==='num'?pN(e.value):e.value.trim();});return o;}
 function hasAny(o){return Object.values(o).some(v=>v!==''&&v!==0&&v!=null);}
 async function save(){
-  if(SPECIAL[curKey]){toast('Phân công tự lưu theo từng thao tác');return;}
-  const rows=Array.from(document.querySelectorAll('#tb tr')).map(rowData).filter(hasAny);
+  if(SPECIAL[curKey]){toast('Mục này tự lưu theo từng thao tác');return;}
+  const cols=CFGMAP[curKey].cols;
+  const rows=ROWS.map(o=>{const r={};cols.forEach(c=>{r[c[0]]=c[3]==='num'?pN(o[c[0]]):String(o[c[0]]||'').trim();});return r;}).filter(hasAny);
   try{
     const r=await fetch('/api/master/'+curKey,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rows)});
     const j=await r.json();
-    if(j.ok){toast('Đã lưu '+j.count+' dòng → '+CFGMAP[curKey].label);refreshCounts();}else toast('Lỗi lưu');
+    if(j.ok){GridUI.clearRefCache();toast('Đã lưu '+j.count+' dòng → '+CFGMAP[curKey].label);refreshCounts();}else toast('Lỗi lưu');
   }catch(e){toast('Lỗi lưu: '+e.message);}
+}
+
+/* ═══ CSV: xuất bảng hiện tại / nạp vào lưới (chờ bấm Lưu để ghi) ═══ */
+function csvExport(){
+  const cfg=CFGMAP[curKey];
+  const body=ROWS.filter(hasAny).map(o=>cfg.cols.map(c=>o[c[0]]??''));
+  GridUI.csvDownload(curKey+'.csv',[cfg.cols.map(c=>c[1]),...body]);
+  toast('Đã tải '+body.length+' dòng → '+curKey+'.csv');
+}
+async function csvImport(file){
+  const cfg=CFGMAP[curKey];
+  let recs;
+  try{recs=GridUI.csvParse(await file.text());}catch(e){toast('Không đọc được file');return;}
+  if(recs.length<2){toast('File CSV trống (cần tiêu đề + dữ liệu)');return;}
+  const norm=s=>String(s||'').trim().toLowerCase();
+  const head=recs[0].map(norm);
+  const map=cfg.cols.map(c=>{let i=head.indexOf(norm(c[1]));if(i<0)i=head.indexOf(norm(c[0]));return i;});
+  if(map.every(i=>i<0)){toast('Tiêu đề file không khớp cột bảng này');return;}
+  const ok=await GridUI.confirm('Nạp '+(recs.length-1)+' dòng vào bảng “'+cfg.label+'”? Nội dung lưới hiện tại sẽ được thay bằng dữ liệu trong file — kiểm tra rồi bấm Lưu để ghi.',{okText:'Nạp lên'});
+  if(!ok)return;
+  ROWS=recs.slice(1).map(cells=>{const o={};cfg.cols.forEach((c,ci)=>{const i=map[ci];let v=i>=0?String(cells[i]??'').trim():'';if(c[3]==='num')v=fN(pN(v));o[c[0]]=v;});return o;});
+  if(!ROWS.length)ROWS=[{}];
+  const vp=viewport();if(vp)vp.scrollTop=0;rerender();
+  toast('Đã nạp '+(recs.length-1)+' dòng — kiểm tra rồi bấm Lưu');
 }
 async function refreshCounts(){
   const counts={};
@@ -270,6 +348,8 @@ async function refreshCounts(){
 }
 
 /* init */
+(function(){const vp=viewport();if(vp)vp.addEventListener('scroll',renderWindow,{passive:true});window.addEventListener('resize',()=>{winFirst=winLast=-2;renderWindow();});})();
+document.getElementById('csv-file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)csvImport(f);};
 renderList({});
 loadTable('orgs');
 </script>

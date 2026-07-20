@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo — Danh sách đơn &amp; chốt hàng loạt</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#fff;--page:#f0f2f5;--sub:#f8f9fa;--hov:#f1f3f4;--b:#dadce0;--bl:#e8eaed;--t1:#202124;--t2:#5f6368;--t3:#9aa0a6;--acc:#1a73e8;--abg:#e8f0fe;--ah:#1557b0;--red:#d93025;--rbg:#fce8e6;--rh:#b31412;--grn:#137333;--gbg:#e6f4ea;--org:#b06000;--obg:#fef7e0;--r:8px;--rs:6px}
+body{font-family:'Inter',-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--page);color:var(--t1);font-size:14px;line-height:1.5}
+.topbar{background:var(--bg);border-bottom:1px solid var(--b);padding:0 24px;height:52px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:100}
+.topbar-t{font-size:15px;font-weight:600}
+.main{padding:18px 24px 60px}
+.note{background:#fffbe6;border:1px solid #ffe58f;border-radius:var(--r);padding:10px 14px;font-size:12.5px;color:#614700;margin-bottom:14px}
+.note b{font-weight:600}
+.card{background:var(--bg);border:1px solid var(--b);border-radius:var(--r)}
+.card-head{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--bl)}
+.card-title{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--t2)}
+.card-foot{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-top:1px solid var(--bl);background:var(--sub);border-radius:0 0 var(--r) var(--r)}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 15px;border-radius:var(--rs);font-size:13px;font-weight:500;font-family:inherit;cursor:pointer;border:none;white-space:nowrap}
+.btn-p{background:var(--acc);color:#fff}.btn-p:hover{background:var(--ah)}
+.btn-p:disabled{background:#c6dafc;cursor:not-allowed}
+.btn-d{background:var(--red);color:#fff}.btn-d:hover{background:var(--rh)}
+.btn-g{background:transparent;color:var(--t2);border:1px solid var(--b)}.btn-g:hover{background:var(--hov);color:var(--t1)}
+.btn-l{background:transparent;color:var(--acc);padding:6px 9px;font-size:12px}.btn-l:hover{background:var(--abg)}
+.btn-x{background:transparent;border:none;color:var(--t3);width:22px;height:22px;border-radius:4px;cursor:pointer;font-size:14px;line-height:1}.btn-x:hover{background:var(--rbg);color:var(--red)}
+label.fl{display:block;font-size:11px;font-weight:600;color:var(--t2);margin-bottom:3px}
+.fi{height:32px;padding:0 9px;border:1px solid var(--b);border-radius:var(--rs);font-size:13px;font-family:inherit;background:var(--bg);width:100%}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:.03em;padding:7px 10px;text-align:left;background:var(--sub);border-bottom:1px solid var(--b);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid #f1f3f4;font-size:13px;vertical-align:middle}
+tbody tr:hover td{background:#f9fbfd}
+tbody tr.clk{cursor:pointer}
+.ar{text-align:right;font-variant-numeric:tabular-nums}.ac{text-align:center}
+.so{font-variant-numeric:tabular-nums;font-weight:500}
+.code{font-weight:500}
+.sub2{color:var(--t3);font-size:11.5px;margin-left:5px}
+.badge{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.b-nhap{background:var(--obg);color:var(--org)}
+.b-chot{background:var(--gbg);color:var(--grn)}
+.b-loi{background:var(--rbg);color:var(--red)}
+input[type=checkbox]{width:15px;height:15px;accent-color:var(--acc);cursor:pointer;vertical-align:middle}
+.acts{display:flex;gap:2px;justify-content:flex-end;opacity:0;transition:opacity .12s}
+tbody tr:hover .acts{opacity:1}
+/* ═══ SLIDE ═══ */
+.stage{overflow:hidden;transition:height .34s cubic-bezier(.4,0,.2,1)}
+.rail{display:flex;transition:transform .34s cubic-bezier(.4,0,.2,1)}
+.view{flex:0 0 100%;min-width:0;padding:1px}
+.rail.d1{transform:translateX(-100%)}
+.crumb{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.crumb a{font-size:12.5px;color:var(--acc);text-decoration:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:var(--rs)}
+.crumb a:hover{background:var(--abg)}
+.crumb span{font-size:12.5px;color:var(--t3)}
+.frow{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;padding:14px 16px}
+/* ═══ MODAL ═══ */
+.ov{position:fixed;inset:0;background:rgba(32,33,36,.5);display:flex;align-items:center;justify-content:center;z-index:900;opacity:0;pointer-events:none;transition:opacity .18s}
+.ov.on{opacity:1;pointer-events:auto}
+.dlg{background:var(--bg);border-radius:12px;width:400px;max-width:92vw;box-shadow:0 12px 32px rgba(0,0,0,.24);padding:22px;transform:translateY(10px) scale(.97);transition:transform .18s cubic-bezier(.4,0,.2,1)}
+.ov.on .dlg{transform:none}
+.dlg-t{font-size:15px;font-weight:600;margin-bottom:7px}
+.dlg-b{font-size:13px;color:var(--t2);margin-bottom:18px}
+.dlg-b b{color:var(--t1);font-weight:600}
+.dlg-f{display:flex;justify-content:flex-end;gap:8px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(60px);background:#323232;color:#fff;padding:10px 20px;border-radius:var(--r);font-size:13px;font-weight:500;z-index:1000;transition:transform .25s,opacity .25s;opacity:0}
+.toast.on{transform:translateX(-50%) translateY(0);opacity:1}
+.emptyc{padding:26px;text-align:center;color:var(--t3);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<div class="topbar"><span class="topbar-t">Đặt đơn</span></div>
+
+<div class="main">
+<div class="note"><b>Phương án B.</b> Bấm <b>Lưu nháp</b> là đã ghi DB ở trạng thái <span class="badge b-nhap">Nháp</span>. Tick nhiều dòng → <b>Chốt</b> → gán số đơn, chuyển <span class="badge b-chot">Đã chốt</span> và khóa sửa. Đơn lỗi bị bỏ qua, vẫn ở dạng nháp. Bấm vào dòng để mở chi tiết.</div>
+
+<div class="stage" id="stage"><div class="rail" id="rail">
+
+  <!-- ═══ VIEW 0: DANH SÁCH ═══ -->
+  <div class="view" id="v0">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Danh sách đơn</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select class="fi" style="width:auto;height:30px" id="flt" onchange="render()">
+            <option value="">Tất cả trạng thái</option><option value="nhap">Chỉ nháp</option><option value="chot">Đã chốt</option>
+          </select>
+          <button class="btn btn-g" onclick="toast('Mở form đặt đơn trắng')">+ Đơn mới</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr>
+          <th class="ac" style="width:36px"><input type="checkbox" id="all" onchange="tickAll(this)"></th>
+          <th style="width:105px">Số đơn</th>
+          <th>Khách hàng</th>
+          <th style="width:150px">Tổ chức BH</th>
+          <th style="width:170px">Ngành hàng</th>
+          <th style="width:100px">Ngày đặt</th>
+          <th class="ar" style="width:70px">Số dòng</th>
+          <th class="ar" style="width:120px">Thành tiền</th>
+          <th style="width:90px">Trạng thái</th>
+          <th style="width:80px"></th>
+        </tr></thead>
+        <tbody id="body"></tbody>
+      </table>
+      <div class="card-foot">
+        <span style="font-size:12px;color:var(--t2)" id="sum">—</span>
+        <button class="btn btn-p" id="btn-chot" onclick="chot()">✓ Chốt đơn đã chọn</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ VIEW 1: CHI TIẾT ═══ -->
+  <div class="view" id="v1">
+    <div class="crumb">
+      <a onclick="back()">← Danh sách đơn</a><span>/</span><span id="d-crumb">—</span>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-head"><span class="card-title">Thông tin đơn</span><span id="d-badge"></span></div>
+      <div class="frow">
+        <div><label class="fl">Khách hàng</label><input class="fi" id="d-kh"></div>
+        <div><label class="fl">Tổ chức bán hàng</label><input class="fi" id="d-org"></div>
+        <div><label class="fl">Ngành hàng</label><input class="fi" id="d-div"></div>
+        <div><label class="fl">Kênh bán hàng</label><input class="fi" value="11 — OTC / Phân phối"></div>
+        <div><label class="fl">Ngày đặt</label><input class="fi" id="d-ng"></div>
+        <div><label class="fl">Ngày cần giao</label><input class="fi" id="d-ng2"></div>
+        <div><label class="fl">Điều khoản TT</label><input class="fi" value="Z030 — Thanh toán trong 30 ngày"></div>
+        <div><label class="fl">Nhân viên phụ trách</label><input class="fi" value="NV004 — Phạm Minh Đức"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Dòng sản phẩm</span><button class="btn btn-l">+ Thêm dòng</button></div>
+      <table>
+        <thead><tr><th style="width:34px" class="ac">#</th><th>Mã SP</th><th style="width:90px" class="ar">SL đặt</th><th style="width:110px" class="ar">Giá</th><th style="width:130px" class="ar">Thành tiền</th><th style="width:34px"></th></tr></thead>
+        <tbody id="d-items"></tbody>
+      </table>
+      <div class="card-foot">
+        <span style="font-size:12.5px;color:var(--t2)">Tổng: <b style="color:var(--t1)" id="d-tong">0</b> ₫</span>
+        <div style="display:flex;gap:8px" id="d-acts"></div>
+      </div>
+    </div>
+  </div>
+
+</div></div>
+</div>
+
+<!-- ═══ MODAL XÁC NHẬN XÓA ═══ -->
+<div class="ov" id="ov" onclick="if(event.target===this)closeDlg()">
+  <div class="dlg">
+    <div class="dlg-t">Xóa đơn nháp?</div>
+    <div class="dlg-b" id="dlg-b">—</div>
+    <div class="dlg-f">
+      <button class="btn btn-g" onclick="closeDlg()">Hủy</button>
+      <button class="btn btn-d" onclick="doDel()">Xóa đơn</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const fN=n=>n.toLocaleString('en-US');
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(window._tt);window._tt=setTimeout(()=>t.classList.remove('on'),2600);}
+
+/* ═══ DỮ LIỆU MOCK ═══ */
+let SO=418;
+let D=[
+  {id:1,so:'',kh:'Đại lý Thuốc thú y Hải Phòng',org:['P001','Việt Anh'],div:['11','Sanfovet Nội địa'],ng:'20/07/2026',tt:'nhap',tick:true,
+   items:[['SP0001 — Vắc xin Newcastle',20,125000],['SP0006 — Vitamin tổng hợp ADE',50,54000],['SP0003 — Amoxicillin 50%',30,85000],['SP0005 — Iodine 10%',40,96000]]},
+  {id:2,so:'',kh:'Trại chăn nuôi Đồng Nai',org:['P001','Việt Anh'],div:['13','Viavet'],ng:'20/07/2026',tt:'nhap',tick:true,
+   items:[['SP0007 — Điện giải Gluco-K-C',100,38000],['SP0002 — Vắc xin Cúm H5N1',12,210000]]},
+  {id:3,so:'',kh:'',org:['P001','Việt Anh'],div:['11','Sanfovet Nội địa'],ng:'20/07/2026',tt:'nhap',tick:true,loi:'Thiếu khách hàng',
+   items:[['SP0004 — Men tiêu hóa Probiotic',5,320000]]},
+  {id:4,so:'SO-000418',kh:'Công ty CP Chăn nuôi Long An',org:['T001','Dược Sanfo'],div:['50','Dược Sanfo'],ng:'19/07/2026',tt:'chot',tick:false,
+   items:[['SP0002 — Vắc xin Cúm H5N1',80,210000],['SP0001 — Vắc xin Newcastle',120,125000],['SP0008 — Levamisole',200,42000]]},
+];
+const tien=d=>d.items.reduce((t,r)=>t+r[1]*r[2],0);
+const byId=id=>D.find(d=>d.id===id);
+
+/* ═══ DANH SÁCH ═══ */
+function render(){
+  const f=document.getElementById('flt').value;
+  const list=D.filter(d=>!f||d.tt===f);
+  document.getElementById('body').innerHTML=list.map(d=>{
+    const dis=d.tt==='chot';
+    return '<tr class="clk" onclick="open_('+d.id+')">'
+      +'<td class="ac" onclick="event.stopPropagation()"><input type="checkbox" '+(d.tick?'checked':'')+(dis?' disabled':'')+' onchange="tick('+d.id+',this.checked)"></td>'
+      +'<td class="so">'+(d.so||'')+'</td>'
+      +'<td>'+(d.loi?'<span class="badge b-loi">'+d.loi+'</span>':d.kh)+'</td>'
+      +'<td><span class="code">'+d.org[0]+'</span><span class="sub2">'+d.org[1]+'</span></td>'
+      +'<td><span class="code">'+d.div[0]+'</span><span class="sub2">'+d.div[1]+'</span></td>'
+      +'<td>'+d.ng+'</td><td class="ar">'+d.items.length+'</td><td class="ar">'+fN(tien(d))+'</td>'
+      +'<td><span class="badge '+(dis?'b-chot">Đã chốt':'b-nhap">Nháp')+'</span></td>'
+      +'<td onclick="event.stopPropagation()"><div class="acts">'
+      +(dis?'<button class="btn btn-l" onclick="open_('+d.id+')">Xem</button>'
+           :'<button class="btn btn-l" onclick="open_('+d.id+')">Sửa</button><button class="btn-x" title="Xóa" onclick="askDel('+d.id+')">×</button>')
+      +'</div></td></tr>';
+  }).join('')||'<tr><td colspan="10" class="emptyc">Không có đơn nào</td></tr>';
+  const s=D.filter(d=>d.tick&&d.tt==='nhap');
+  document.getElementById('sum').textContent=s.length?'Đã chọn '+s.length+' nháp · '+fN(s.reduce((t,d)=>t+tien(d),0))+' ₫':'Chưa chọn nháp nào';
+  const b=document.getElementById('btn-chot');b.disabled=!s.length;b.textContent='✓ Chốt đơn đã chọn'+(s.length?' ('+s.length+')':'');
+  const nh=D.filter(d=>d.tt==='nhap');
+  document.getElementById('all').checked=nh.length>0&&nh.every(d=>d.tick);
+  fit();
+}
+function tick(id,v){byId(id).tick=v;render();}
+function tickAll(el){D.forEach(d=>{if(d.tt==='nhap')d.tick=el.checked});render();}
+function chot(){
+  let ok=0,fail=0;
+  D.forEach(d=>{if(d.tick&&d.tt==='nhap'){if(d.loi)fail++;else{d.tt='chot';d.so='SO-000'+(++SO);d.tick=false;ok++;}}});
+  render();toast(fail?'Chốt '+ok+' đơn thành công · '+fail+' đơn lỗi vẫn ở trạng thái nháp':'Đã chốt '+ok+' đơn');
+}
+
+/* ═══ CHI TIẾT + SLIDE ═══ */
+let cur=null,at=0;
+function fit(){const v=document.getElementById(at?'v1':'v0');document.getElementById('stage').style.height=v.offsetHeight+'px';}
+function open_(id){
+  const d=byId(id);cur=id;
+  document.getElementById('d-crumb').textContent=d.so||(d.kh||'Đơn nháp mới');
+  document.getElementById('d-badge').innerHTML=d.tt==='chot'?'<span class="badge b-chot">Đã chốt</span>':'<span class="badge b-nhap">Nháp</span>';
+  document.getElementById('d-kh').value=d.kh;
+  document.getElementById('d-kh').placeholder=d.loi?'Chưa chọn khách hàng':'';
+  document.getElementById('d-org').value=d.org[0]+' — '+d.org[1];
+  document.getElementById('d-div').value=d.div[0]+' — '+d.div[1];
+  document.getElementById('d-ng').value=d.ng;document.getElementById('d-ng2').value=d.ng;
+  const ro=d.tt==='chot';
+  document.querySelectorAll('#v1 .fi').forEach(i=>{i.readOnly=ro;i.style.background=ro?'var(--sub)':'var(--bg)';i.style.color=ro?'var(--t2)':'var(--t1)';});
+  document.getElementById('d-items').innerHTML=d.items.map((r,i)=>
+    '<tr><td class="ac" style="color:var(--t2);font-size:12px">'+(i+1)+'</td><td>'+r[0]+'</td><td class="ar">'+fN(r[1])+'</td><td class="ar">'+fN(r[2])+'</td><td class="ar">'+fN(r[1]*r[2])+'</td>'
+    +'<td class="ac">'+(ro?'':'<button class="btn-x">×</button>')+'</td></tr>').join('');
+  document.getElementById('d-tong').textContent=fN(tien(d));
+  document.getElementById('d-acts').innerHTML=ro?'<button class="btn btn-g" onclick="back()">Đóng</button>'
+    :'<button class="btn btn-g" onclick="askDel('+d.id+')">Xóa đơn</button><button class="btn btn-g" onclick="toast(\'Đã lưu nháp\')">Lưu nháp</button><button class="btn btn-p" onclick="chotOne('+d.id+')">✓ Chốt đơn này</button>';
+  go(1);
+}
+function go(i){at=i;document.getElementById('rail').classList.toggle('d1',i===1);fit();window.scrollTo({top:0,behavior:'smooth'});}
+function back(){go(0);}
+function chotOne(id){
+  const d=byId(id);
+  if(d.loi){toast('Không chốt được: '+d.loi);return;}
+  d.tt='chot';d.so='SO-000'+(++SO);d.tick=false;render();back();toast('Đã chốt đơn '+d.so);
+}
+
+/* ═══ MODAL XÓA ═══ */
+let delId=null;
+function askDel(id){delId=id;const d=byId(id);
+  document.getElementById('dlg-b').innerHTML='Đơn nháp <b>'+(d.kh||'chưa có khách hàng')+'</b> · '+d.items.length+' dòng · '+fN(tien(d))+' ₫ sẽ bị xóa vĩnh viễn. Thao tác này không hoàn tác được.';
+  document.getElementById('ov').classList.add('on');}
+function closeDlg(){document.getElementById('ov').classList.remove('on');delId=null;}
+function doDel(){const id=delId,d=byId(id);D=D.filter(x=>x.id!==id);closeDlg();if(at===1&&cur===id)back();render();toast('Đã xóa đơn nháp'+(d.kh?' — '+d.kh:''));}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('ov').classList.contains('on'))closeDlg();});
+window.addEventListener('resize',fit);
+
+render();fit();
+</script>
+</body>
+</html>
