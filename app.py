@@ -4,6 +4,7 @@ import os
 
 import phancong
 import khuyenmai
+import donhang
 
 app = Flask(__name__)
 
@@ -136,10 +137,12 @@ def init_db():
                     c.execute('INSERT INTO %s(%s) VALUES(%s)' % (name, ','.join(colnames), ph), row)
     phancong.init_tables(db)
     khuyenmai.init_tables(db)
+    donhang.init_tables(db)
 
 
 phancong.register(app, db)
 khuyenmai.register(app, db)
+donhang.register(app, db)
 
 
 # ─── API master data (generic) ─────────────────────────────────────────────
